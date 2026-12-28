@@ -15,6 +15,7 @@ struct TranscriptionTests {
         testVoiceErrorMatching()
         testVoiceSessionFreshness()
         testVoiceWatchdog()
+        try testFolderApproval()
         try testClaudeVoiceBridge()
         print("Transcription tests passed")
     }
@@ -325,6 +326,54 @@ struct TranscriptionTests {
         let plain = ClaudeVoiceSTTClient.stripTerminalControl(prompt)
         precondition(ClaudeVoiceSTTClient.isPromptReady(plain))
         precondition(!ClaudeVoiceSTTClient.isWorkspaceTrustPrompt(plain))
+    }
+
+    /// First run: H2T must not answer the folder-trust question by itself.
+    private static func testFolderApproval() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("H2TApprovalTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer {
+            CLIPathResolver.executableOverrides = [:]
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let answered = directory.appendingPathComponent("answered")
+        let fakeCLI = directory.appendingPathComponent("claude")
+        try """
+            #!/bin/sh
+            if [ "$1" = "auth" ]; then echo '{"loggedIn":true}'; exit 0; fi
+            printf 'Trust this folder?\\n❯ No, exit\\n  Yes, I trust this folder\\n'
+            IFS= read -r answer
+            touch '\(answered.path)'
+            printf 'Claude Code v2.1.358\\nH2T Voice\\n'
+            IFS= read -r rest
+            """.write(to: fakeCLI, atomically: true, encoding: .utf8)
+        _ = chmod(fakeCLI.path, S_IRUSR | S_IWUSR | S_IXUSR)
+        CLIPathResolver.executableOverrides[.claude] = fakeCLI
+
+        let client = ClaudeVoiceSTTClient()
+        defer { client.shutdown() }
+        client.mayTrustWorkspace = false
+        func wait(_ seconds: TimeInterval, until done: () -> Bool) {
+            let deadline = Date().addingTimeInterval(seconds)
+            while !done(), Date() < deadline { RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+        }
+        client.prepare(language: "en")
+        wait(8) { client.setupState == .needsApproval }
+        precondition(client.setupState == .needsApproval)
+        wait(1.5) { false }
+        precondition(!FileManager.default.fileExists(atPath: answered.path), "Answered without the user's OK")
+
+        var failure: String?
+        client.onFailure = { failure = $0 }
+        client.start(language: "en", refinementMode: .raw, refinementProvider: .claude)
+        precondition(failure == ClaudeVoiceSTTClient.needsSetupMessage, "A dictation must say what is missing")
+        precondition(client.setupState == .needsApproval)
+
+        client.approveWorkspace()
+        wait(8) { client.setupState == .ready }
+        precondition(client.setupState == .ready)
+        precondition(FileManager.default.fileExists(atPath: answered.path))
     }
 
     private static func testClaudeVoiceBridge() throws {

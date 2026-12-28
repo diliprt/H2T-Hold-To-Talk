@@ -1,4 +1,4 @@
-// Renders the H2T app icon: a keyboard key, held down, with a voice on it.
+// Renders the H2T app icon: the planet and four moons from the recording pop-up.
 // Usage: swift script/make-icon.swift <output-1024.png>
 import AppKit
 
@@ -32,26 +32,45 @@ func fill(_ path: CGPath, top: UInt32, bottom: UInt32) {
 let tile = rounded(CGRect(x: 100, y: 100, width: 824, height: 824), 185)
 ctx.saveGState()
 ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: color(0x000000, 0.35))
-ctx.addPath(tile); ctx.setFillColor(color(0x0B5C63)); ctx.fillPath()
+ctx.addPath(tile); ctx.setFillColor(color(0x14172B)); ctx.fillPath()
 ctx.restoreGState()
-fill(tile, top: 0x18A5A0, bottom: 0x07474F)
+fill(tile, top: 0x2C3160, bottom: 0x0C0E1E)
 
-// The well the key sinks into.
-fill(rounded(CGRect(x: 202, y: 196, width: 620, height: 632), 142), top: 0x05343A, bottom: 0x0A5159)
+// Same layout as OrbitModel, with a steeper view and larger moons so they
+// survive at 16 points.
+let centre = CGPoint(x: 512, y: 512)
+let planetRadius: CGFloat = 170
+let tilt: CGFloat = 0.36, roll: CGFloat = 0.30
+struct Moon { let distance, angle, radius: CGFloat }
+let moons = [Moon(distance: 262, angle: 1.80 * .pi, radius: 32), Moon(distance: 288, angle: 0.82 * .pi, radius: 42),
+             Moon(distance: 318, angle: 1.10 * .pi, radius: 34), Moon(distance: 326, angle: 0.12 * .pi, radius: 48)]
 
-// The key: its front edge, then the face, set slightly high so the edge shows below.
-fill(rounded(CGRect(x: 230, y: 222, width: 564, height: 574), 118), top: 0xBFD3D2, bottom: 0x8FB0B0)
-fill(rounded(CGRect(x: 230, y: 268, width: 564, height: 528), 118), top: 0xFFFFFF, bottom: 0xE6F1EF)
-
-// The voice: five bars, centred on the key's face.
-let heights: [CGFloat] = [118, 236, 336, 196, 118]
-let width: CGFloat = 52, gap: CGFloat = 36
-var x = 512 - (width * 5 + gap * 4) / 2
-for height in heights {
-    fill(rounded(CGRect(x: x, y: 532 - height / 2, width: width, height: height), width / 2),
-         top: 0xFF7A66, bottom: 0xF0445A)
-    x += width + gap
+/// Angles 0 to pi are the near half of the orbit, lower on screen.
+func point(_ distance: CGFloat, _ angle: CGFloat) -> CGPoint {
+    let x = distance * cos(angle), y = -distance * tilt * sin(angle)
+    return CGPoint(x: centre.x + x * cos(roll) - y * sin(roll), y: centre.y + x * sin(roll) + y * cos(roll))
 }
+
+func disc(_ at: CGPoint, _ radius: CGFloat, light: UInt32, dark: UInt32) {
+    ctx.saveGState()
+    ctx.addEllipse(in: CGRect(x: at.x - radius, y: at.y - radius, width: radius * 2, height: radius * 2)); ctx.clip()
+    let gradient = CGGradient(colorsSpace: space, colors: [color(light), color(dark)] as CFArray, locations: [0, 1])!
+    let lit = CGPoint(x: at.x - radius * 0.4, y: at.y + radius * 0.45)
+    ctx.drawRadialGradient(gradient, startCenter: lit, startRadius: 0, endCenter: lit, endRadius: radius * 1.6,
+                           options: [.drawsAfterEndLocation])
+    ctx.restoreGState()
+}
+
+func half(near: Bool) {
+    for moon in moons where (moon.angle <= .pi) == near {
+        disc(point(moon.distance, moon.angle), moon.radius * (near ? 1 : 0.88),
+             light: near ? 0xFFFFFF : 0xC9CBE0, dark: near ? 0xD5D8EC : 0x8286AE)
+    }
+}
+
+half(near: false)
+disc(centre, planetRadius, light: 0xFFFFFF, dark: 0xC3C8E6)
+half(near: true)
 
 let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
 try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: output))

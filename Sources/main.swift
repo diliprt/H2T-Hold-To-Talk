@@ -24,6 +24,8 @@ enum Defaults {
     static let legacySingleTap = "singleTap"
     static let triggerBehavior = "triggerBehavior"
     static let didShowSetup = "didShowSetup"
+    /// The user let H2T answer Claude Code's folder-trust question.
+    static let claudeFolderApproved = "claudeFolderApproved"
     static let stopPhrase = "stopPhrase"
     static let pauseSeconds = "pauseSeconds"
     static let legacyPolish = "polish"
@@ -249,7 +251,7 @@ final class H2TApp: NSObject, NSApplicationDelegate {
     /// file, so the socket → transcript → insert path can be verified headlessly.
     private let selfTestPath = ProcessInfo.processInfo.environment["H2T_SELFTEST"]
     private var selfTestTimer: Timer?
-    private let setup = SetupWindow()
+    private lazy var setup = SetupWindow(claude: claudeVoice)
 
     /// Grok STT's own list, plus Chinese.
     ///
@@ -311,6 +313,11 @@ final class H2TApp: NSObject, NSApplicationDelegate {
         }
         CLIRefiner.onTimingEvent = { Log.write($0) }
         claudeVoice.onTimingEvent = { Log.write($0) }
+        claudeVoice.mayTrustWorkspace = Defaults.bool(Defaults.claudeFolderApproved)
+        claudeVoice.onSetupStateChange = { [weak self] state in
+            Log.write("claude_voice setup=\(state)")
+            if state == .needsApproval || state == .needsSignIn || state == .needsInstall { self?.setup.show() }
+        }
         parallelCleanup.onEvent = { Log.write($0) }
         vocabularyMenu.onDisableEditLearning = { [weak self] in self?.editWatcher.cancel() }
         vocabularyMaintenance.onEvent = { Log.write($0) }

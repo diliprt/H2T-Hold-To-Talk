@@ -376,6 +376,18 @@ final class ClaudeVoiceSTTClient {
     var onFailure: (String) -> Void = { _ in }
     /// Persistent metadata callback, never transcript or provider error text.
     var onTimingEvent: ((String) -> Void)?
+
+    /// How far Claude Code is from being usable, for the setup window.
+    enum SetupState { case checking, needsInstall, needsSignIn, needsApproval, failed, ready }
+    private(set) var setupState: SetupState = .checking {
+        didSet { if setupState != oldValue { onSetupStateChange?(setupState) } }
+    }
+    var onSetupStateChange: ((SetupState) -> Void)?
+    /// Whether the user has agreed to let H2T answer Claude Code's folder-trust
+    /// question. The app sets this from the setup window; until then it waits.
+    var mayTrustWorkspace = true
+    private var workspaceTrustKeysWaiting: Data?
+    static let needsSetupMessage = "Open H2T ▸ Setup and allow Claude Code"
     private var cleanupStartedAt: Date?
     private var cleanupRunID = ""
 
@@ -462,7 +474,7 @@ final class ClaudeVoiceSTTClient {
         case .idle:
             beginPreparation()
         case .checkingAuthentication, .launching, .resettingContext:
-            break
+            if workspaceTrustKeysWaiting != nil { fail(Self.needsSetupMessage, resetProcess: false) }
         case .recording, .stopping, .refining:
             fail("Claude Voice is still finishing the previous dictation", resetProcess: false)
         }
@@ -606,6 +618,7 @@ final class ClaudeVoiceSTTClient {
             staleCheckTimer = timer
         }
         guard let executable = CLIPathResolver.executableURL(for: .claude) else {
+            setupState = .needsInstall
             fail("Claude Code CLI is not installed", resetProcess: false)
             return
         }
@@ -618,6 +631,7 @@ final class ClaudeVoiceSTTClient {
                   self.phase == .checkingAuthentication else { return }
             guard authenticated else {
                 self.phase = .idle
+                self.setupState = .needsSignIn
                 self.fail("Claude Code sign-in required — run `claude auth login` once", resetProcess: false)
                 return
             }
@@ -768,6 +782,11 @@ final class ClaudeVoiceSTTClient {
         // screen makes H2T look as if it is recording while Claude never opens
         // its microphone. Output parsing below advances to `.ready` only after
         // Claude's real prompt has painted. This timeout catches startup stalls.
+        startLaunchTimeout()
+    }
+
+    private func startLaunchTimeout() {
+        let expectedGeneration = generation
         let ready = DispatchWorkItem { [weak self] in
             guard let self, self.generation == expectedGeneration,
                   self.phase == .launching else { return }
@@ -775,6 +794,17 @@ final class ClaudeVoiceSTTClient {
         }
         launchReadyWork = ready
         DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: ready)
+    }
+
+    /// The user agreed in the setup window: answer the waiting question.
+    func approveWorkspace() {
+        dispatchPrecondition(condition: .onQueue(.main))
+        mayTrustWorkspace = true
+        guard phase == .launching, let keys = workspaceTrustKeysWaiting else { return }
+        workspaceTrustKeysWaiting = nil
+        setupState = .checking
+        writeToPTY(keys)
+        startLaunchTimeout()
     }
 
     private func startRecordingNow() {
@@ -847,8 +877,17 @@ final class ClaudeVoiceSTTClient {
             // transcript. Confirm it once, then wait for the actual prompt.
             didConfirmWorkspaceTrust = true
             let keys = Self.workspaceTrustKeys(plain)
-            onTimingEvent?("claude_voice workspace trust keys=\(keys.count)")
+            onTimingEvent?("claude_voice workspace trust keys=\(keys.count) allowed=\(mayTrustWorkspace)")
             outputBuffer = ""
+            guard mayTrustWorkspace else {
+                // Leave the question on the hidden screen until the user agrees.
+                launchReadyWork?.cancel()
+                launchReadyWork = nil
+                workspaceTrustKeysWaiting = keys
+                setupState = .needsApproval
+                if wantsStart { fail(Self.needsSetupMessage, resetProcess: false) }
+                return
+            }
             // The menu paints before it reads input; keys sent in the first
             // ~0.15 s are dropped and the session stalls on this screen. It
             // only appears once per folder, so the wait costs nothing later.
@@ -869,6 +908,7 @@ final class ClaudeVoiceSTTClient {
             launchReadyWork = nil
             onTimingEvent?("claude_voice ready wantsStart=\(wantsStart)")
             phase = .ready
+            setupState = .ready
             consecutiveRecoveries = 0
             if wantsStart { startRecordingNow() }
             return
@@ -1180,6 +1220,7 @@ final class ClaudeVoiceSTTClient {
 
     private func fail(_ message: String, resetProcess: Bool) {
         onTimingEvent?("claude_voice fail phase=\(phase) reported=\(reportFailures) — \(message)")
+        if phase == .launching, workspaceTrustKeysWaiting == nil { setupState = .failed }
         let shouldReport = reportFailures
         reportFailures = false
         wantsStart = false
@@ -1208,6 +1249,7 @@ final class ClaudeVoiceSTTClient {
         contextResetPollTimer?.invalidate()
         contextResetPollTimer = nil
         didConfirmWorkspaceTrust = false
+        workspaceTrustKeysWaiting = nil
         workspaceTrustWork?.cancel()
         workspaceTrustWork = nil
         transcriptTimeoutWork?.cancel()
@@ -1244,10 +1286,13 @@ final class ClaudeVoiceSTTClient {
         phase = .idle
     }
 
+    /// H2T's own private folder, the only one Claude Code is asked to trust.
+    static let workspace = FileManager.default.temporaryDirectory
+        .appendingPathComponent("H2TClaudeVoice", isDirectory: true)
+
     private func makeTemporaryDirectory() -> URL? {
         let manager = FileManager.default
-        let workspace = manager.temporaryDirectory
-            .appendingPathComponent("H2TClaudeVoice", isDirectory: true)
+        let workspace = Self.workspace
         let directory = workspace.appendingPathComponent(UUID().uuidString, isDirectory: true)
         do {
             try manager.createDirectory(at: workspace, withIntermediateDirectories: true)

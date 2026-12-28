@@ -46,6 +46,8 @@ On first launch H2T asks for:
 
 - **Microphone**, so Claude Code can hear you.
 - **Accessibility**, so the trigger key works and H2T can type into other apps.
+- **Claude Code**, so it can run in H2T's own private folder. If Claude Code isn't installed or
+  signed in yet, the same step helps you do that.
 
 If the menu-bar icon is there but the key does nothing, Accessibility is the thing to check.
 

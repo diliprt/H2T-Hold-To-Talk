@@ -3,10 +3,10 @@ import AVFoundation
 
 /// First-run setup.
 ///
-/// Everything in this window is a system permission that only the user can grant,
-/// and each one fails silently in its own way: without Accessibility the keyboard
-/// trigger is created but never fed, and without the microphone the engine starts
-/// and hears nothing. Provider sign-ins are handled separately when needed.
+/// Everything in this window is something only the user can allow, and each one
+/// fails silently in its own way: without Accessibility the keyboard trigger is
+/// created but never fed, without the microphone the engine starts and hears
+/// nothing, and until its folder is trusted Claude Code waits on a hidden screen.
 ///
 /// So: state every requirement up front, show live whether it is met, and put the
 /// button that fixes it next to the thing that is wrong.
@@ -17,6 +17,14 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     private var rows: [Row] = []
     private let footer = NSTextField(labelWithString: "")
 
+    private let claude: ClaudeVoiceSTTClient
+    private var ticks = 0
+
+    init(claude: ClaudeVoiceSTTClient) {
+        self.claude = claude
+        super.init()
+    }
+
     /// Called when every requirement is satisfied.
     var onReady: () -> Void = {}
 
@@ -25,36 +33,57 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     private enum Requirement: CaseIterable {
         case microphone
         case accessibility
+        case claude
 
         var title: String {
             switch self {
             case .microphone:    return "Microphone"
             case .accessibility: return "Accessibility"
+            case .claude:        return "Claude Code"
             }
         }
 
-        var detail: String {
+        func detail(_ claude: ClaudeVoiceSTTClient.SetupState) -> String {
             switch self {
             case .microphone:
                 return "So H2T can hear you."
             case .accessibility:
                 return "So the trigger key works, and so H2T can type into other apps."
+            case .claude:
+                switch claude {
+                case .checking:      return "Starting Claude Code…"
+                case .needsInstall:  return "Install Claude Code, which turns your speech into text."
+                case .needsSignIn:   return "Sign in to Claude Code. This opens Terminal."
+                case .needsApproval: return "Let Claude Code run in a private folder that only H2T uses."
+                case .failed:        return "Claude Code didn't start. Open it in Terminal and answer what it asks."
+                case .ready:         return "Ready."
+                }
             }
         }
 
-        var actionTitle: String? {
+        func actionTitle(_ claude: ClaudeVoiceSTTClient.SetupState) -> String? {
             switch self {
             case .microphone:    return "Allow"
             case .accessibility: return "Open Settings"
+            case .claude:
+                switch claude {
+                case .checking, .ready: return nil
+                case .needsInstall:     return "Get Claude Code"
+                case .needsSignIn:      return "Sign In"
+                case .needsApproval:    return "Allow"
+                case .failed:           return "Open Terminal"
+                }
             }
         }
 
-        var isSatisfied: Bool {
+        func isSatisfied(_ claude: ClaudeVoiceSTTClient.SetupState) -> Bool {
             switch self {
             case .microphone:
                 return AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
             case .accessibility:
                 return AXIsProcessTrusted()
+            case .claude:
+                return claude == .ready
             }
         }
     }
@@ -70,7 +99,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         }
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 480, height: 350),
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 350),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false)
@@ -86,7 +115,13 @@ final class SetupWindow: NSObject, NSWindowDelegate {
 
         update()
         refresh = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            self?.update()
+            guard let self else { return }
+            // Installing or signing in happens elsewhere, so keep looking.
+            self.ticks += 1
+            if self.ticks % 5 == 0, self.claude.setupState != .ready {
+                self.claude.prepare(language: UserDefaults.standard.string(forKey: Defaults.language) ?? "en")
+            }
+            self.update()
         }
     }
 
@@ -96,7 +131,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     }
 
     private func buildContent() -> NSView {
-        let root = NSView(frame: NSRect(x: 0, y: 0, width: 480, height: 350))
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 350))
 
         let title = NSTextField(labelWithString: "H2T")
         title.font = .systemFont(ofSize: 24, weight: .semibold)
@@ -165,14 +200,45 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         case .accessibility:
             Inserter.requestTrust()
             Inserter.openPrivacyPane("Privacy_Accessibility")
+        case .claude:
+            switch claude.setupState {
+            case .checking, .ready: break
+            case .needsInstall:
+                NSWorkspace.shared.open(URL(string: "https://code.claude.com/docs/en/setup")!)
+            case .needsSignIn: openTerminal("auth login")
+            case .needsApproval:
+                UserDefaults.standard.set(true, forKey: Defaults.claudeFolderApproved)
+                claude.approveWorkspace()
+            case .failed: openTerminal("")
+            }
+            update()
+        }
+    }
+
+    /// Opens Claude Code in Terminal, in H2T's own folder, so the user can
+    /// answer it directly. A .command file needs no Automation permission.
+    private func openTerminal(_ arguments: String) {
+        guard let cli = CLIPathResolver.executableURL(for: .claude) else { return }
+        func quoted(_ path: String) -> String { "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        let folder = ClaudeVoiceSTTClient.workspace
+        let script = folder.appendingPathComponent("open-claude.command")
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            try "#!/bin/sh\ncd \(quoted(folder.path)) && exec \(quoted(cli.path)) \(arguments)\n"
+                .write(to: script, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+            NSWorkspace.shared.open(script)
+        } catch {
+            Log.write("setup: couldn't open Terminal")
         }
     }
 
     private func update() {
         var allGood = true
         for row in rows {
-            let satisfied = row.requirement.isSatisfied
-            row.apply(satisfied: satisfied)
+            let satisfied = row.requirement.isSatisfied(claude.setupState)
+            row.apply(satisfied: satisfied, claude: claude.setupState)
             if !satisfied { allGood = false }
         }
 
@@ -212,7 +278,6 @@ final class SetupWindow: NSObject, NSWindowDelegate {
             title.font = .systemFont(ofSize: 13, weight: .semibold)
             title.translatesAutoresizingMaskIntoConstraints = false
 
-            detail.stringValue = requirement.detail
             detail.font = .systemFont(ofSize: 12)
             detail.textColor = .secondaryLabelColor
             detail.maximumNumberOfLines = 2
@@ -220,8 +285,6 @@ final class SetupWindow: NSObject, NSWindowDelegate {
             detail.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
             button.bezelStyle = .rounded
-            button.title = requirement.actionTitle ?? ""
-            button.isHidden = (requirement.actionTitle == nil)
             button.translatesAutoresizingMaskIntoConstraints = false
             button.target = self
             button.action = #selector(tapped)
@@ -249,15 +312,13 @@ final class SetupWindow: NSObject, NSWindowDelegate {
 
         @objc private func tapped() { action() }
 
-        func apply(satisfied: Bool) {
+        func apply(satisfied: Bool, claude: ClaudeVoiceSTTClient.SetupState) {
+            let action = requirement.actionTitle(claude)
+            button.title = action ?? ""
             mark.stringValue = satisfied ? "✓" : "○"
             mark.textColor = satisfied ? .systemGreen : .tertiaryLabelColor
-            button.isHidden = satisfied || requirement.actionTitle == nil
-            if satisfied {
-                detail.stringValue = "Granted."
-            } else {
-                detail.stringValue = requirement.detail
-            }
+            button.isHidden = satisfied || action == nil
+            detail.stringValue = satisfied && requirement != .claude ? "Granted." : requirement.detail(claude)
         }
     }
 }
