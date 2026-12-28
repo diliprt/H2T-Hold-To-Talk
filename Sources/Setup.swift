@@ -106,6 +106,9 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         window.title = "Set up H2T"
         window.isReleasedWhenClosed = false
         window.delegate = self
+        // H2T has no Dock icon, so once this window falls behind another app
+        // there is no easy way back to it. update() lowers it when all is done.
+        window.level = .floating
         window.center()
         window.contentView = buildContent()
         self.window = window
@@ -192,14 +195,19 @@ final class SetupWindow: NSObject, NSWindowDelegate {
             // notDetermined shows the system prompt; denied can only be undone in Settings.
             if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
                 AVCaptureDevice.requestAccess(for: .audio) { _ in
-                    DispatchQueue.main.async { self.update() }
+                    DispatchQueue.main.async {
+                        self.update()
+                        self.bringToFront()
+                    }
                 }
             } else {
                 Inserter.openPrivacyPane("Privacy_Microphone")
+                moveAside()
             }
         case .accessibility:
             Inserter.requestTrust()
             Inserter.openPrivacyPane("Privacy_Accessibility")
+            moveAside()
         case .claude:
             switch claude.setupState {
             case .checking, .ready: break
@@ -213,6 +221,20 @@ final class SetupWindow: NSObject, NSWindowDelegate {
             }
             update()
         }
+    }
+
+    /// macOS hands focus to the previous app when its permission question closes.
+    private func bringToFront() {
+        guard let window, window.isVisible else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Slides to the top right, so staying on top never covers System Settings.
+    private func moveAside() {
+        guard let window, let area = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        window.setFrameOrigin(NSPoint(x: area.maxX - window.frame.width - 16,
+                                      y: area.maxY - window.frame.height - 16))
     }
 
     /// Opens Claude Code in Terminal, in H2T's own folder, so the user can
@@ -241,6 +263,8 @@ final class SetupWindow: NSObject, NSWindowDelegate {
             row.apply(satisfied: satisfied, claude: claude.setupState)
             if !satisfied { allGood = false }
         }
+
+        window?.level = allGood ? .normal : .floating
 
         let gesture = Defaults.triggerGesture
         if allGood {
