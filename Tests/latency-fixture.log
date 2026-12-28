@@ -1,0 +1,7 @@
+2026-09-09 10:00:00.000 -07:00 launch — H2T 0.7.9 — ready
+2026-09-09 10:00:01.000 -07:00 refinement fallback — Claude cleanup timed out — using raw text
+2026-09-09 10:00:02.000 -07:00 latency transcription=0.300s refinement=3.200s insertion=0.070s total=3.570s mode=clean engine=claude startup=0.010s session=1 trigger=fnGlobe
+2026-09-09 11:00:00.000 -07:00 latency transcription=0.300s refinement=0.000s insertion=0.070s total=0.370s mode=raw engine=off startup=0.010s session=2 trigger=fnGlobe result=raw version=0.7.10
+2026-09-09 11:00:01.000 -07:00 latency transcription=0.300s refinement=1.100s insertion=0.070s total=1.470s mode=clean engine=codex startup=0.010s session=3 trigger=fnGlobe result=refined version=0.7.10
+2026-09-09 11:00:02.000 -07:00 latency transcription=0.300s refinement=1.300s insertion=0.070s total=1.670s mode=clean engine=codex startup=0.010s session=4 trigger=fnGlobe result=refined version=0.7.10
+2026-09-09 11:00:03.000 -07:00 private transcript marker MUST_NOT_APPEAR

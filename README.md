@@ -1,0 +1,133 @@
+# H2T
+
+**Hold-to-talk dictation for any Mac app, using the Claude Code you already have.**
+
+Hold a key, talk, let go. The words land where your cursor is, with the "um"s and false starts
+cleaned up.
+
+```
+you say:   um so I was thinking we could, we could ship this on Friday
+you get:   So I was thinking we could ship this on Friday.
+```
+
+H2T is a small menu-bar app. It drives Claude Code's own
+[`/voice` dictation](https://code.claude.com/docs/en/voice-dictation) to turn speech into text,
+then asks Claude to tidy the text before it is inserted. It has no API key, no server and no
+account of its own.
+
+> H2T is an independent project. It is not made, endorsed or supported by Anthropic.
+> It needs your own Claude account, and it uses your own plan's limits. Check that your use fits
+> [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance).
+
+## What you need
+
+| | |
+|---|---|
+| **macOS 12 or newer** | Apple Silicon or Intel |
+| **Xcode Command Line Tools** | `xcode-select --install` |
+| **[Claude Code](https://claude.com/product/claude-code)** | Signed in with a Claude account: `claude auth login`. An API key alone is not enough, because `/voice` needs an account. |
+
+## Install
+
+There is no ready-made download. You build it on your own Mac:
+
+```sh
+git clone https://github.com/diliprt/h2t-dictation.git
+cd h2t-dictation
+./signing/install-identity.sh    # recommended, once per Mac
+./build.sh
+open ~/Applications/H2T.app
+```
+
+`install-identity.sh` makes a self-signed certificate in its own keychain, on your Mac only.
+Without it the app still works, but macOS forgets the two permissions below after every rebuild.
+
+On first launch H2T asks for:
+
+- **Microphone**, so Claude Code can hear you.
+- **Accessibility**, so the trigger key works and H2T can type into other apps.
+
+If the menu-bar icon is there but the key does nothing, Accessibility is the thing to check.
+
+## Use it
+
+1. Click into any text field.
+2. **Hold Control** and talk.
+3. Let go. The text appears.
+
+**Escape** cancels. **⌃⌥V** pastes your last dictation again. If text is selected when you start,
+the dictation replaces it.
+
+Click the menu-bar icon to change anything:
+
+- **Trigger**: Control, right ⌘, right ⌥, 🌐 or F5; hold, single tap or double tap. Each key can
+  use Haiku (faster) or Sonnet (more careful) for cleanup.
+- **Refinement style**:
+
+  | Style | What it does |
+  |---|---|
+  | Raw | Inserts the transcript unchanged |
+  | **Clean** (default) | Removes fillers and repeats; fixes punctuation, grammar and obvious mishearings |
+  | Polish | Also improves clarity and flow |
+  | Concise | Also cuts repetition and hedging |
+  | Professional | Rewrites as clear work prose |
+  | Developer prompt | Turns speech into an organised technical task |
+
+- **Refinement engine**: Claude Code (default), Codex CLI or Grok CLI, whichever you have.
+- **Paste now, tidy after**: inserts your words immediately and swaps in the cleaned text when it
+  arrives. Off by default.
+- **Personal dictionary**: teaches cleanup the names and terms you use.
+- **Refine Text** (⌃⌥R): proofread selected text, make it professional or turn it into an email.
+  "Write in My Voice" can follow a Claude skill you have written called `my-voice`.
+- **Appearance**: a transcript panel, or a small planet whose moons follow your voice.
+
+Saying "open Grok" opens Grok Build in a terminal if you have it installed. That comes from the
+original Quill.
+
+## How it works
+
+1. H2T keeps a Claude Code session running in a hidden terminal, in voice mode.
+2. Holding the key starts Claude Code's own recording. Claude Code streams the audio to Anthropic,
+   exactly as it does when you use `/voice` yourself.
+3. A `UserPromptSubmit` hook hands H2T the finished transcript and stops the turn, so nothing is
+   answered.
+4. A separate `claude -p` process with tools turned off tidies the text. The result is checked
+   on your Mac: if it drops a number, a name or a link, or drifts too far from what you said, H2T
+   inserts the original words instead.
+5. The text is written through macOS Accessibility, or by a paste that restores your clipboard.
+
+The live preview is read from Claude Code's terminal screen, which is not a supported interface.
+A Claude Code update can break the preview, or dictation itself, until H2T is updated.
+
+## Privacy
+
+- Audio goes from Claude Code to Anthropic. H2T never records, stores or sends audio. It measures
+  loudness while you dictate, to notice a silent microphone.
+- With cleanup on, your text goes to the engine you chose. Early drafts can be sent while you are
+  still talking; turn off **Parallel cleanup** to stop that.
+- H2T never reads or stores your Claude login. It removes API keys from the tools it starts.
+- Claude Code may keep its usual session files on your Mac.
+- Your last 20 dictations and your dictionary stay on your Mac. To clear the dictations:
+  `defaults delete io.github.diliprt.h2t history`
+- `~/Library/Logs/H2T.log` records timings and which app was used, not what you said.
+
+## Limits
+
+- Claude Code ends a recording after two minutes, or after 15 seconds of silence.
+- Cleanup usually takes a second or so, and depends on your connection.
+- The app is not notarised, which is why you build it yourself.
+
+## Development
+
+```sh
+./script/test.sh                                  # offline tests
+bash script/test_cleanup_integration.sh claude    # real cleanup; uses your plan
+./script/latency_report.sh                        # timings from today's log
+```
+
+There is no Xcode project and there are no dependencies. More detail is in [docs](docs/).
+
+## Credits and licence
+
+H2T is based on [Quill](https://github.com/xfreeze2/quill) by xfreeze2. Both are under the
+[MIT licence](LICENSE).
