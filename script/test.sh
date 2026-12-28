@@ -41,6 +41,7 @@ TextActionTests Refinement Vocabulary TextActions VoiceGuide
 RefineShortcutTests RefineShortcut
 PasteThenTidyTests PasteThenTidy
 OrbitModelTests OrbitModel
+DefaultsTests Defaults Hotkey Refinement TextActions Transcription ClaudeLivePreview Vocabulary ReadySound OrbitModel
 SUITES
 
 REPORT="$(bash "$ROOT_DIR/script/latency_report.sh" "$ROOT_DIR/Tests/latency-fixture.log" 2026-09-09)"

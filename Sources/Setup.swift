@@ -34,12 +34,14 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         case microphone
         case accessibility
         case claude
+        case globeKey
 
         var title: String {
             switch self {
             case .microphone:    return "Microphone"
             case .accessibility: return "Accessibility"
             case .claude:        return "Claude Code"
+            case .globeKey:      return "Globe key"
             }
         }
 
@@ -58,6 +60,8 @@ final class SetupWindow: NSObject, NSWindowDelegate {
                 case .failed:        return "Claude Code didn't start. Open it in Terminal and answer what it asks."
                 case .ready:         return "Ready."
                 }
+            case .globeKey:
+                return "So holding 🌐 starts dictation and doesn't open the emoji picker."
             }
         }
 
@@ -73,6 +77,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
                 case .needsApproval:    return "Allow"
                 case .failed:           return "Open Terminal"
                 }
+            case .globeKey: return "Allow"
             }
         }
 
@@ -84,6 +89,8 @@ final class SetupWindow: NSObject, NSWindowDelegate {
                 return AXIsProcessTrusted()
             case .claude:
                 return claude == .ready
+            case .globeKey:
+                return !Defaults.enabledTriggers.contains(.fnGlobe) || GlobeKey.isQuiet
             }
         }
     }
@@ -99,7 +106,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         }
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 350),
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 400),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false)
@@ -134,7 +141,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     }
 
     private func buildContent() -> NSView {
-        let root = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 350))
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 400))
 
         let title = NSTextField(labelWithString: "H2T")
         title.font = .systemFont(ofSize: 24, weight: .semibold)
@@ -219,6 +226,9 @@ final class SetupWindow: NSObject, NSWindowDelegate {
                 claude.approveWorkspace()
             case .failed: openTerminal("")
             }
+            update()
+        case .globeKey:
+            GlobeKey.silence()
             update()
         }
     }

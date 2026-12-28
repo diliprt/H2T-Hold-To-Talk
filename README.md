@@ -48,13 +48,15 @@ On first launch H2T asks for:
 - **Accessibility**, so the trigger key works and H2T can type into other apps.
 - **Claude Code**, so it can run in H2T's own private folder. If Claude Code isn't installed or
   signed in yet, the same step helps you do that.
+- **Globe key**, so holding 🌐 doesn't open the emoji picker. This sets "Press 🌐 key to" to
+  "Do Nothing" in Keyboard settings.
 
 If the menu-bar icon is there but the key does nothing, Accessibility is the thing to check.
 
 ## Use it
 
 1. Click into any text field.
-2. **Hold Control** and talk.
+2. **Hold 🌐 (fn)** and talk. Hold **right ⌘** instead for a more careful cleanup.
 3. Let go. The text appears.
 
 **Escape** cancels. **⌃⌥V** pastes your last dictation again. If text is selected when you start,
@@ -63,25 +65,26 @@ the dictation replaces it.
 Click the menu-bar icon to change anything:
 
 - **Trigger**: Control, right ⌘, right ⌥, 🌐 or F5; hold, single tap or double tap. Each key can
-  use Haiku (faster) or Sonnet (more careful) for cleanup.
+  use Haiku (faster) or Sonnet (more careful) for cleanup. By default 🌐 uses Haiku and right ⌘
+  uses Sonnet, which counts more towards your plan's limits.
 - **Refinement style**:
 
   | Style | What it does |
   |---|---|
   | Raw | Inserts the transcript unchanged |
-  | **Clean** (default) | Removes fillers and repeats; fixes punctuation, grammar and obvious mishearings |
-  | Polish | Also improves clarity and flow |
+  | Clean | Removes fillers and repeats; fixes punctuation, grammar and obvious mishearings |
+  | **Polish** (default) | Also improves clarity and flow |
   | Concise | Also cuts repetition and hedging |
   | Professional | Rewrites as clear work prose |
   | Developer prompt | Turns speech into an organised technical task |
 
 - **Refinement engine**: Claude Code (default), Codex CLI or Grok CLI, whichever you have.
 - **Paste now, tidy after**: inserts your words immediately and swaps in the cleaned text when it
-  arrives. Off by default.
+  arrives. On by default, in apps where H2T has checked that the swap works.
 - **Personal dictionary**: teaches cleanup the names and terms you use.
 - **Refine Text** (⌃⌥R): proofread selected text, make it professional or turn it into an email.
   "Write in My Voice" can follow a Claude skill you have written called `my-voice`.
-- **Appearance**: a transcript panel, or a small planet whose moons follow your voice.
+- **Appearance**: a small planet whose moons follow your voice (default), or a transcript panel.
 
 Saying "open Grok" opens Grok Build in a terminal if you have it installed. That comes from the
 original Quill.

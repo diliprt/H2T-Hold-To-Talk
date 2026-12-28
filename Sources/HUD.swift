@@ -755,31 +755,3 @@ private final class WaveformView: NSView {
         }
     }
 }
-
-/// How much of the app underneath shows through the dictation panel.
-enum PanelBackground: String, CaseIterable {
-    case clear, balanced, solid
-
-    static let key = "panelBackground"
-    static let didChange = Notification.Name("H2TPanelBackgroundDidChange")
-
-    static var current: PanelBackground {
-        PanelBackground(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .balanced
-    }
-
-    var title: String {
-        switch self {
-        case .clear:    return "Clear · most see-through"
-        case .balanced: return "Balanced · easier to read"
-        case .solid:    return "Solid · not see-through"
-        }
-    }
-
-    var materialAlpha: CGFloat {
-        switch self {
-        case .clear:    return 0.45
-        case .balanced: return 0.85
-        case .solid:    return 1
-        }
-    }
-}
