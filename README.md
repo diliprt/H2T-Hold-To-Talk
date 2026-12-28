@@ -19,6 +19,28 @@ account of its own.
 > It needs your own Claude account, and it uses your own plan's limits. Check that your use fits
 > [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance).
 
+## How fast it is
+
+Your words appear about 0.4 seconds after you let go. The cleaned-up version replaces them a moment
+later.
+
+**One sentence**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/timing-short-dark.svg">
+  <img src="docs/images/timing-short-light.svg" width="760" alt="One sentence: your words appear at 0.4 seconds. The cleaned-up text replaces them at 0.9 seconds with Haiku or 1.2 seconds with Sonnet.">
+</picture>
+
+**A full paragraph**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/timing-long-dark.svg">
+  <img src="docs/images/timing-long-light.svg" width="760" alt="A full paragraph: your words appear at 0.4 seconds. The cleaned-up text replaces them at 1.4 seconds with Haiku or 2.1 seconds with Sonnet.">
+</picture>
+
+<sub>Typical times on one Mac; yours depend on your connection. The first dictation in each app, and
+any app where the swap can't be done safely, is cleaned up before it is typed.</sub>
+
 ## What you need
 
 | | |
