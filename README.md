@@ -41,6 +41,17 @@ later.
 <sub>Typical times on one Mac; yours depend on your connection. The first dictation in each app, and
 any app where the swap can't be done safely, is cleaned up before it is typed.</sub>
 
+## Styles
+
+| Style | What you get |
+|---|---|
+| Raw | Your exact words |
+| Clean | No "um"s or repeats; punctuation and grammar fixed |
+| **Polish** (default) | Clean, plus clearer and smoother |
+| Concise | Polish, but shorter |
+| Professional | Clear work writing |
+| Developer prompt | An organised task for a coding assistant |
+
 ## What you need
 
 | | |
@@ -89,17 +100,7 @@ Click the menu-bar icon to change anything:
 - **Trigger**: Control, right ⌘, right ⌥, 🌐 or F5; hold, single tap or double tap. Each key can
   use Haiku (faster) or Sonnet (more careful) for cleanup. By default 🌐 uses Haiku and right ⌘
   uses Sonnet, which counts more towards your plan's limits.
-- **Refinement style**:
-
-  | Style | What it does |
-  |---|---|
-  | Raw | Inserts the transcript unchanged |
-  | Clean | Removes fillers and repeats; fixes punctuation, grammar and obvious mishearings |
-  | **Polish** (default) | Also improves clarity and flow |
-  | Concise | Also cuts repetition and hedging |
-  | Professional | Rewrites as clear work prose |
-  | Developer prompt | Turns speech into an organised technical task |
-
+- **Refinement style**: how much the cleanup changes. See [Styles](#styles).
 - **Refinement engine**: Claude Code (default), Codex CLI or Grok CLI, whichever you have.
 - **Paste now, tidy after**: inserts your words immediately and swaps in the cleaned text when it
   arrives. On by default, in apps where H2T has checked that the swap works.
@@ -119,8 +120,9 @@ original Quill.
 3. A `UserPromptSubmit` hook hands H2T the finished transcript and stops the turn, so nothing is
    answered.
 4. A separate `claude -p` process with tools turned off tidies the text. The result is checked
-   on your Mac: if it drops a number, a name or a link, or drifts too far from what you said, H2T
-   inserts the original words instead.
+   on your Mac: if it drops a number, a link, an email address or a file path, or drifts too far
+   from what you said, H2T keeps your original words instead. Claude is told to keep names as you
+   said them, but this check doesn't cover names.
 5. The text is written through macOS Accessibility, or by a paste that restores your clipboard.
 
 The live preview is read from Claude Code's terminal screen, which is not a supported interface.
@@ -130,8 +132,8 @@ A Claude Code update can break the preview, or dictation itself, until H2T is up
 
 - Audio goes from Claude Code to Anthropic. H2T never records, stores or sends audio. It measures
   loudness while you dictate, to notice a silent microphone.
-- With cleanup on, your text goes to the engine you chose. Early drafts can be sent while you are
-  still talking; turn off **Parallel cleanup** to stop that.
+- With cleanup on, your text goes to the engine you chose after you let go. **Parallel cleanup**
+  also sends early drafts while you are still talking. It is off by default.
 - H2T never reads or stores your Claude login. It removes API keys from the tools it starts.
 - Claude Code may keep its usual session files on your Mac.
 - Your last 20 dictations and your dictionary stay on your Mac. To clear the dictations:
