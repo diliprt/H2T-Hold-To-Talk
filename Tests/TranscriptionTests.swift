@@ -304,6 +304,18 @@ struct TranscriptionTests {
             """
         precondition(ClaudeVoiceSTTClient.isWorkspaceTrustPrompt(noFirst))
         precondition(ClaudeVoiceSTTClient.workspaceTrustKeys(noFirst) == Data([0x1B, 0x5B, 0x42, 0x0D]))
+
+        // Claude Code 2.1.358 changed the heading and kept the two options.
+        let reworded = """
+            Trust this folder?
+            /private/var/folders/x/T/H2TClaudeVoice
+            Files here can run code without asking.
+            ❯ No, exit
+              Yes, I trust this folder
+            """
+        precondition(ClaudeVoiceSTTClient.isWorkspaceTrustPrompt(reworded))
+        precondition(!ClaudeVoiceSTTClient.isPromptReady(reworded))
+        precondition(ClaudeVoiceSTTClient.workspaceTrustKeys(reworded) == Data([0x1B, 0x5B, 0x42, 0x0D]))
         // Measured: keys sent within ~0.15 s of the screen painting are dropped.
         precondition(ClaudeVoiceSTTClient.workspaceTrustDelay >= 0.5)
 

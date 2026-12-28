@@ -840,12 +840,11 @@ final class ClaudeVoiceSTTClient {
         }
         let plain = Self.stripTerminalControl(outputBuffer).lowercased()
 
-        if phase == .launching, Self.isWorkspaceTrustPrompt(plain) {
+        if phase == .launching, !didConfirmWorkspaceTrust, Self.isWorkspaceTrustPrompt(plain) {
             // Claude requires interactive workspace trust even when all tools and
             // MCP servers are disabled. The working directory is a stable,
             // private H2T cache containing only this session's settings and
             // transcript. Confirm it once, then wait for the actual prompt.
-            guard !didConfirmWorkspaceTrust else { return }
             didConfirmWorkspaceTrust = true
             let keys = Self.workspaceTrustKeys(plain)
             onTimingEvent?("claude_voice workspace trust keys=\(keys.count)")
@@ -1295,10 +1294,10 @@ final class ClaudeVoiceSTTClient {
     }
 
     static func isWorkspaceTrustPrompt(_ text: String) -> Bool {
+        // Match the two menu options only: Claude Code rewords the heading
+        // between versions (seen changed in 2.1.358).
         let compact = compactTerminalText(text)
-        return compact.contains("accessingworkspace")
-            && compact.contains("quicksafetycheck")
-            && compact.contains("yesitrustthisfolder")
+        return compact.contains("yesitrustthisfolder") && compact.contains("noexit")
     }
 
     /// Wait before answering the workspace-trust screen. Claude Code 2.1.312
