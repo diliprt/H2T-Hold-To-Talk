@@ -65,8 +65,8 @@ any app where the swap can't be done safely, is cleaned up before it is typed.</
 There is no ready-made download. You build it on your own Mac:
 
 ```sh
-git clone https://github.com/diliprt/h2t-dictation.git
-cd h2t-dictation
+git clone https://github.com/diliprt/H2T.git
+cd H2T
 ./signing/install-identity.sh    # recommended, once per Mac
 ./build.sh
 open ~/Applications/H2T.app
