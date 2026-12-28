@@ -156,6 +156,10 @@ bash script/test_cleanup_integration.sh claude    # real cleanup; uses your plan
 
 There is no Xcode project and there are no dependencies. More detail is in [docs](docs/).
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Credits and licence
 
 H2T is based on [Quill](https://github.com/xfreeze2/quill) by xfreeze2. Both are under the
