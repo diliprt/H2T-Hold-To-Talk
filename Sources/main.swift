@@ -443,9 +443,7 @@ final class H2TApp: NSObject, NSApplicationDelegate {
         guard let button = statusItem.button else { return }
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleProportionallyDown
-        button.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "H2T")
-        button.image?.isTemplate = true
-        if button.image == nil { button.title = "Q" }
+        button.image = MenuBarIcon.image()
         button.target = self
         button.action = #selector(statusItemClicked)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -464,11 +462,7 @@ final class H2TApp: NSObject, NSApplicationDelegate {
 
     private func refreshIcon() {
         guard let button = statusItem?.button else { return }
-        let active = isRecording || isFinalising
-        let name = active ? "waveform.circle.fill" : "waveform.circle"
-        button.image = NSImage(systemSymbolName: name, accessibilityDescription: "H2T")
-        button.image?.isTemplate = !active
-        button.contentTintColor = isRecording ? .systemRed : (isFinalising ? .systemOrange : nil)
+        button.image = MenuBarIcon.image(tint: isRecording ? .systemRed : (isFinalising ? .systemOrange : nil))
     }
 
     private func showMenu(atPointer: Bool = false) {

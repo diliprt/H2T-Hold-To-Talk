@@ -418,10 +418,8 @@ private final class HUDView: NSView {
         updateMaterialTransparency()
 
         // — compact —
-        var config = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
-        config = config.applying(.init(paletteColors: [.labelColor]))
-        glyph.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "H2T")?
-            .withSymbolConfiguration(config)
+        glyph.image = MenuBarIcon.image()
+        glyph.contentTintColor = .labelColor
         glyph.translatesAutoresizingMaskIntoConstraints = false
         compact.addSubview(glyph)
         pin(compact, to: materialContent)
