@@ -47,7 +47,7 @@ def draw(example, c):
     summary = (f'{example["title"]}: your words appear 0.4 seconds after you let go. The cleaned-up '
                f'text replaces them at {example["haiku"][1]} seconds with Haiku, or '
                f'{example["sonnet"][1]} seconds with Sonnet.')
-    p = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 360" role="img" '
+    p = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 384" role="img" '
          f'font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">',
          f'<title>{summary}</title>',
          f'<rect x="{ZERO}" y="78" width="{PER_SECOND}" height="242" fill="#1D9E75" fill-opacity="{c["shade"]}"/>',
@@ -68,14 +68,15 @@ def draw(example, c):
         done, swapped = example[key]
         p += [text(8, top + 13, name, 14, c["text"], weight=600), text(8, top + 30, why),
               dotted(88, 660, top + 13, c["purple"]),
-              box(x(READY), top, x(done) - x(READY), 26, c["purplebox"], "Cleaning up", c["purpletext"]),
+              box(x(READY), top, x(done) - x(READY), 26, c["purplebox"], "Clean up + style", c["purpletext"]),
               box(x(done), top, x(swapped) - x(done), 26, c["check"], "✓", c["checktext"]),
               f'<path d="M{x(swapped)} {top - 6}v36" stroke="{c["purple"]}" stroke-width="3"/>',
               text(x(swapped), top - 12, f"Cleaned up at {swapped} s", 14, c["text"], "middle", 600)]
     p += [text(x(0.5), 312, "Under 1 second", 14, c["text"], "middle", 600),
           dotted(88, 112, 342, c["line"]), text(120, 346, "Always running"),
           box(232, 333, 18, 18, c["check"], "✓", c["checktext"]),
-          text(258, 346, "Checked, then swapped in for your words"), "</svg>"]
+          text(258, 346, "Checked, then swapped in for your words"),
+          text(88, 372, "Styles include Concise, Professional and Developer prompt", 13, c["text"], weight=600), "</svg>"]
     return "\n".join(p) + "\n"
 
 
